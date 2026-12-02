@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Question Machine</title>
+<title>Curiosity Machine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -41,10 +41,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 
 .machine{display:flex;flex-direction:column;align-items:center;min-width:0}
 .arch{width:78%;height:92px;background:var(--pop);border:4px solid var(--ink);border-bottom:0;
-  border-radius:160px 160px 0 0;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px}
+  border-radius:160px 160px 0 0;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px}
 .arch::before{content:"";position:absolute;inset:7px 7px 0 7px;border:6px dotted var(--paper);border-bottom:0;
   border-radius:150px 150px 0 0}
-.arch h1{margin:0;font-family:var(--display);font-weight:400;font-size:21px;line-height:1;color:var(--paper);
+.arch h1{margin:0;font-family:var(--display);font-weight:400;font-size:23px;line-height:1;color:var(--paper);
   text-align:center;letter-spacing:.02em;position:relative}
 .arch h1 small{display:block;font-size:13px;color:var(--body);letter-spacing:.12em;margin-bottom:3px}
 .cabinet{width:100%;background:var(--body);border:4px solid var(--ink);border-radius:22px 22px 10px 10px;
@@ -120,11 +120,11 @@ footer{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-wrap:
 </head>
 <body>
 <main>
-  <section class="rig" aria-label="Question machine">
+  <section class="rig" aria-label="Curiosity machine">
     <span class="spark a" aria-hidden="true">&#10022;</span><span class="spark b" aria-hidden="true">&#10022;</span>
     <span class="spark c" aria-hidden="true">&#10022;</span><span class="spark d" aria-hidden="true">&#10022;</span>
     <div class="machine">
-      <div class="arch"><h1><small>DO YOU KNOW</small>Question Machine</h1></div>
+      <div class="arch"><h1>Curiosity Machine</h1></div>
       <div class="cabinet">
         <div class="plate">
           <div class="window idle" id="window" aria-live="polite">
