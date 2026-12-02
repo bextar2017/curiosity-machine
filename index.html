@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a toy slot machine drawn in CSS fills the first screen: marquee arch,
+   question window, three answer keys on the tray, pull handle on the right.
+   Tallies and lists sit below as paper tickets. One committed light theme. */
+:root{
+  color-scheme:light;
+  --bg:#bfe8d9;
+  --ink:#1d1b3a;
+  --body:#ffd35c;
+  --trim:#2f4bd8;
+  --pop:#f0523a;
+  --blush:#ff9ec4;
+  --paper:#fff8e7;
+  --muted:#5a587a;
+  --yes:#4fcf8d;
+  --later:#ffa62b;
+  --display:"Lilita One","Arial Rounded MT Bold","Trebuchet MS",sans-serif;
+  --text:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-weight:500;font-size:16px;line-height:1.4;
+  padding:18px 14px 48px;overflow-x:hidden}
+main{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--trim);outline-offset:3px}
+
+/* ---------- the machine ---------- */
+.rig{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 52px;column-gap:2px;padding-top:6px}
+.spark{position:absolute;color:#fff;font-size:22px;line-height:1;pointer-events:none;text-shadow:0 0 0 var(--ink)}
+.spark.a{left:-4px;top:4px;font-size:28px}.spark.b{right:6px;top:34px}.spark.c{right:20px;bottom:150px;font-size:16px}
+.spark.d{left:8px;top:46px;font-size:14px}
+
+.machine{display:flex;flex-direction:column;align-items:center;min-width:0}
+.arch{width:78%;height:92px;background:var(--pop);border:4px solid var(--ink);border-bottom:0;
+  border-radius:160px 160px 0 0;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px}
+.arch::before{content:"";position:absolute;inset:7px 7px 0 7px;border:6px dotted var(--paper);border-bottom:0;
+  border-radius:150px 150px 0 0}
+.arch h1{margin:0;font-family:var(--display);font-weight:400;font-size:21px;line-height:1;color:var(--paper);
+  text-align:center;letter-spacing:.02em;position:relative}
+.arch h1 small{display:block;font-size:13px;color:var(--body);letter-spacing:.12em;margin-bottom:3px}
+.cabinet{width:100%;background:var(--body);border:4px solid var(--ink);border-radius:22px 22px 10px 10px;
+  padding:12px;display:flex;flex-direction:column;gap:12px}
+.plate{background:var(--trim);border:3px solid var(--ink);border-radius:12px;padding:7px}
+.window{background:var(--paper);border:3px solid var(--ink);border-radius:8px;min-height:176px;padding:14px 12px;
+  display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden;
+  box-shadow:inset 0 10px 0 -4px rgba(29,27,58,.12),inset 0 -10px 0 -4px rgba(29,27,58,.12)}
+.kind{align-self:flex-start;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--blush);border:2px solid var(--ink);border-radius:999px;padding:1px 10px}
+.kind:empty{display:none}
+.question{margin:0;font-weight:800;font-size:20px;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.window.idle .question{font-family:var(--display);font-weight:400;font-size:22px;text-align:center;color:var(--trim)}
+.window.rolling .question{animation:tick .07s linear infinite}
+@keyframes tick{from{transform:translateY(-10px);opacity:.4}to{transform:translateY(10px);opacity:.9}}
+
+.tray{width:104%;margin-top:-4px;background:var(--blush);border:4px solid var(--ink);border-radius:14px;
+  padding:12px 10px 10px;display:flex;flex-direction:column;gap:8px}
+.answers{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+.answers button{border:3px solid var(--ink);border-radius:999px;padding:8px 4px;min-height:54px;font-weight:800;font-size:14px;
+  line-height:1.1;box-shadow:0 5px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.answers button[data-a="yes"]{background:var(--yes)}
+.answers button[data-a="later"]{background:var(--later)}
+.answers button[data-a="no"]{background:var(--paper)}
+.answers button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.answers button:disabled{opacity:.45;cursor:default}
+.note{margin:0;font-size:14px;font-weight:700;text-align:center}
+.note:empty{display:none}
+.feet{width:92%;height:14px;background:var(--trim);border:4px solid var(--ink);border-top:0;border-radius:0 0 12px 12px}
+
+/* ---------- the handle ---------- */
+.lever{--pull:0;position:relative;align-self:start;margin-top:118px;height:210px;width:52px;padding:0;border:0;background:transparent;
+  touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
+.lever .mount{position:absolute;left:0;bottom:22px;width:24px;height:64px;background:var(--trim);border:4px solid var(--ink);
+  border-left:0;border-radius:0 12px 12px 0}
+.lever .stick{position:absolute;left:21px;width:10px;top:calc(22px + var(--pull)*96px);bottom:52px;background:var(--paper);
+  border:3px solid var(--ink);border-radius:6px;transition:top .28s cubic-bezier(.3,1.6,.5,1)}
+.lever .knob{position:absolute;left:5px;top:0;width:42px;height:42px;border-radius:50%;background:var(--pop);border:4px solid var(--ink);
+  transform:translateY(calc(var(--pull)*96px));transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
+.lever .knob::after{content:"";position:absolute;left:7px;top:6px;width:10px;height:7px;border-radius:50%;background:rgba(255,255,255,.75)}
+.lever.drag .stick,.lever.drag .knob{transition:none}
+.lever:disabled{opacity:.45;cursor:default}
+.pull-hint{grid-column:1/-1;margin:10px 0 0;text-align:center;font-family:var(--display);font-size:17px;color:var(--trim)}
+
+/* ---------- tickets below ---------- */
+.counter{position:relative;align-self:center;background:var(--trim);border:4px solid var(--ink);border-radius:20px;
+  padding:14px 22px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;transform:rotate(-2deg);
+  box-shadow:0 6px 0 var(--ink)}
+.counter h2{margin:0;font-family:var(--display);font-weight:400;font-size:20px;letter-spacing:.04em;color:var(--body)}
+.drums{display:flex;gap:7px}
+.drum{width:50px;height:66px;display:grid;place-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:10px;
+  font-family:var(--display);font-size:44px;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden;
+  box-shadow:inset 0 9px 0 -3px rgba(29,27,58,.14),inset 0 -9px 0 -3px rgba(29,27,58,.14)}
+.drum.bump{animation:bump .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{from{transform:translateY(-55%);opacity:.2}to{transform:none;opacity:1}}
+.counter .sub{margin:0;font-size:13px;font-weight:800;color:var(--paper)}
+.counter .star{position:absolute;color:var(--body);font-size:24px;line-height:1}
+.counter .s1{left:-14px;top:-14px}.counter .s2{right:-12px;bottom:-12px;font-size:18px;color:var(--blush)}
+.small{background:var(--paper);border:2px solid var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+footer{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.confirm{display:none;gap:8px;align-items:center;flex-wrap:wrap}
+.confirm.on{display:flex}
+@media (prefers-reduced-motion: no-preference){
+  .arch::before{animation:lights 1.2s steps(2) infinite}
+  @keyframes lights{50%{opacity:.45}}
+}
+@media (prefers-reduced-motion: reduce){
+  .window.rolling .question{animation:none}
+  .drum.bump{animation:none}
+  .lever .stick,.lever .knob{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="rig" aria-label="Question machine">
+    <span class="spark a" aria-hidden="true">&#10022;</span><span class="spark b" aria-hidden="true">&#10022;</span>
+    <span class="spark c" aria-hidden="true">&#10022;</span><span class="spark d" aria-hidden="true">&#10022;</span>
+    <div class="machine">
+      <div class="arch"><h1><small>DO YOU KNOW</small>Question Machine</h1></div>
+      <div class="cabinet">
+        <div class="plate">
+          <div class="window idle" id="window" aria-live="polite">
+            <div class="kind" id="kind"></div>
+            <p class="question" id="question">Pull the handle!</p>
+          </div>
+        </div>
+      </div>
+      <div class="tray">
+        <div class="answers">
+          <button type="button" data-a="yes" disabled>Yes</button>
+          <button type="button" data-a="later" disabled>Let me find out</button>
+          <button type="button" data-a="no" disabled>No</button>
+        </div>
+        <p class="note" id="note"></p>
+      </div>
+      <div class="feet"></div>
+    </div>
+    <button class="lever" id="draw" type="button" aria-label="Pull the handle to draw a question">
+      <span class="mount"></span><span class="stick"></span><span class="knob"></span>
+    </button>
+    <p class="pull-hint" id="pull-hint">Pull the handle</p>
+  </section>
+
+  <section class="counter" aria-label="Facts I know">
+    <span class="star s1" aria-hidden="true">&#10022;</span><span class="star s2" aria-hidden="true">&#10022;</span>
+    <h2>Facts I know</h2>
+    <div class="drums" id="drums" role="img" aria-label="0">
+      <span class="drum">0</span><span class="drum">0</span><span class="drum">0</span><span class="drum">0</span>
+    </div>
+    <p class="sub" id="sub"></p>
+  </section>
+
+  <footer>
+    <span id="sync">Saved on this device</span>
+    <button class="small" id="sound" type="button" aria-pressed="true">Sound on</button>
+    <button class="small" id="reset" type="button">Put everything back</button>
+    <span class="confirm" id="confirm">Return all questions to the pool?
+      <button class="small" id="reset-yes" type="button">Yes, reset</button>
+      <button class="small" id="reset-no" type="button">Cancel</button>
+    </span>
+  </footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+var WHO=["Vasili Arkhipov", "Stanislav Petrov", "Ignaz Semmelweis", "Henrietta Lacks", "Alice Ball", "Nils Bohlin", "Tu Youyou", "Marie Tharp", "Zheng Yi Sao", "Cecilia Payne-Gaposchkin", "Witold Pilecki", "Chiune Sugihara", "Nellie Bly", "Ibn al-Haytham", "Emmy Noether", "Norman Borlaug", "Maurice Hilleman", "Tsutomu Yamaguchi", "Juliane Koepcke", "Violet Jessop", "Lise Meitner", "Joseph Bazalgette", "Mary Anning", "Hedy Lamarr", "Mansa Musa", "Chien-Shiung Wu", "Jocelyn Bell Burnell", "Annie Jump Cannon", "Vera Rubin", "Barbara McClintock", "Nettie Stevens", "Esther Lederberg", "Dorothy Hodgkin", "Mary Jackson", "Dorothy Vaughan", "Mary Somerville", "Maria Mitchell", "Sophie Germain", "Sofia Kovalevskaya", "Émilie du Châtelet", "Maria Sibylla Merian", "Eunice Newton Foote", "Marie Maynard Daly", "Flossie Wong-Staal", "Françoise Barré-Sinoussi", "Katalin Karikó", "Dr James Barry", "Rebecca Lee Crumpler", "Frances Oldham Kelsey", "the physician John Snow", "Lady Mary Wortley Montagu", "Howard Florey", "Norman Heatley", "Frederick Banting", "Charles Drew", "Albert Sabin", "Paul Ehrlich", "Alexandre Yersin", "Waldemar Haffkine", "Wu Lien-teh", "Kitasato Shibasaburo", "Barry Marshall", "Werner Forssmann", "Willem Kolff", "Al-Zahrawi", "Ibn al-Nafis", "Hua Tuo", "Sushruta", "Georges Lemaître", "Fritz Zwicky", "Subrahmanyan Chandrasekhar", "Satyendra Nath Bose", "C. V. Raman", "Meghnad Saha", "Évariste Galois", "Niels Henrik Abel", "Bernhard Riemann", "Georg Cantor", "Bill Tutte", "Marian Rejewski", "Joan Clarke", "Konrad Zuse", "Al-Khwarizmi", "Brahmagupta", "Aryabhata", "Zu Chongzhi", "Shen Kuo", "Su Song", "Cai Lun", "Bi Sheng", "Al-Biruni", "Ibn Khaldun", "Nasir al-Din al-Tusi", "Ulugh Beg", "Aristarchus of Samos", "Hipparchus", "Ctesibius", "Christiaan Huygens", "Antonie van Leeuwenhoek", "Henry Cavendish", "Ludwig Boltzmann", "Fritz Haber", "Clara Immerwahr", "Leo Szilard", "Ettore Majorana", "Hideki Yukawa", "Mildred Dresselhaus", "Maria Goeppert Mayer", "Irène Joliot-Curie", "Ida Noddack", "Marguerite Perey", "Stephanie Kwolek", "Percy Julian", "Lewis Latimer", "Garrett Morgan", "Elijah McCoy", "Madam C. J. Walker", "Josephine Cochrane", "Margaret Knight", "Bette Nesmith Graham", "Marion Donovan", "Ruth Wakefield", "Philo Farnsworth", "Oliver Heaviside", "Reginald Fessenden", "Antonio Meucci", "Elisha Gray", "Joseph Swan", "Richard Trevithick", "Thomas Newcomen", "John Harrison", "Joseph Marie Jacquard", "Douglas Engelbart", "Gary Kildall", "Paul Baran", "J. C. R. Licklider", "Vannevar Bush", "Jack Kilby", "An Wang", "Ralph Baer", "Gunpei Yokoi", "Katharine Burr Blodgett", "Edith Clarke", "Emily Warren Roebling", "Lillian Gilbreth", "Xuanzang", "Rabban Bar Sauma", "Pytheas", "Hanno the Navigator", "Gudrid Thorbjarnardóttir", "Estevanico", "Junko Tabei", "Fridtjof Nansen", "Tom Crean", "Douglas Mawson", "Jeanne Baret", "Isabella Bird", "Gertrude Bell", "Freya Stark", "Mary Kingsley", "Nain Singh Rawat", "Tupaia", "Enrique of Malacca", "Juan Sebastián Elcano", "William Adams", "Hasekura Tsunenaga", "Bessie Coleman", "Amy Johnson", "Beryl Markham", "Alexei Leonov", "Sergei Korolev", "Konstantin Tsiolkovsky", "Yuri Kondratyuk", "Jacques Piccard", "William Beebe", "Annie Londonderry", "Aloha Wanderwell", "Harriet Quimby", "Alberto Santos-Dumont", "Otto Lilienthal", "Abbas ibn Firnas", "George Cayley", "Joseph Kittinger", "Sargon of Akkad", "Ashurbanipal", "Artemisia I of Caria", "Tomyris", "Fu Hao", "Lady Triệu", "Tomoe Gozen", "Nakano Takeko", "Khutulun", "Subutai", "Razia Sultana", "Rani Lakshmibai", "Nur Jahan", "Suryavarman II", "Jayavarman VII", "Yi Sun-sin", "Queen Seondeok", "Zhuge Liang", "Ban Zhao", "Li Qingzhao", "Sei Shōnagon", "Sundiata Keita", "Queen Nzinga", "Yaa Asantewaa", "Menelik II", "Taytu Betul", "Amanirenas", "Scipio Africanus", "Cincinnatus", "Vercingetorix", "Arminius", "Basil II", "Anna Komnene", "Christine de Pizan", "Empress Matilda", "Æthelflæd", "Olga of Kyiv", "Baibars", "Shajar al-Durr", "Hürrem Sultan", "Mimar Sinan", "Evliya Çelebi", "Tipu Sultan", "Shivaji", "Pachacuti", "Nezahualcoyotl", "La Malinche", "Lautaro", "Manuela Sáenz", "Policarpa Salavarrieta", "Sor Juana Inés de la Cruz", "Sequoyah", "Chief Joseph", "Standing Bear", "Robert Smalls", "Bass Reeves", "Claudette Colvin", "Bayard Rustin", "Fannie Lou Hamer", "Mary Prince", "Phillis Wheatley", "Benjamin Banneker", "Deborah Sampson", "Victoria Woodhull", "Jeannette Rankin", "Emily Davison", "Kate Sheppard", "Olympe de Gouges", "the Chevalier de Saint-Georges", "Thomas-Alexandre Dumas", "Julie d'Aubigny", "Grace O'Malley", "Jeanne de Clisson", "Henry Every", "William Dampier", "Alexander Selkirk", "Koxinga", "Raoul Wallenberg", "Nicholas Winton", "Aristides de Sousa Mendes", "Ho Feng-Shan", "John Rabe", "Virginia Hall", "Nancy Wake", "Krystyna Skarbek", "Juan Pujol García", "Georg Elser", "Desmond Doss", "Lyudmila Pavlichenko", "Hiroo Onoda", "Jack Churchill", "Edith Cavell", "Jan Karski", "Janusz Korczak", "Artemisia Gentileschi", "Hilma af Klint", "Camille Claudel", "Clara Schumann", "Fanny Mendelssohn", "Sister Rosetta Tharpe", "Léon Theremin", "Alice Guy-Blaché", "Lotte Reiniger", "Anna May Wong", "Eadweard Muybridge", "Nicéphore Niépce", "Anna Atkins", "Vivian Maier", "Fatima al-Fihri", "Hipparchia of Maroneia", "Aspasia", "Mozi", "Zhuangzi", "Aphra Behn", "Ludwig Zamenhof", "Jean-François Champollion", "Michael Ventris", "Yuri Knorozov", "Phineas Gage", "Tarrare", "Mary Toft", "Mary Mallon", "Victor Lustig", "Han van Meegeren", "George Psalmanazar", "Princess Caraboo", "Kaspar Hauser", "William Buckland", "Franz Mesmer", "John Dee", "Roy Sullivan", "Poon Lim", "Hugh Glass", "Vesna Vulović", "Annie Edson Taylor", "Charles Blondin", "Abebe Bikila", "Shizo Kanakuri", "Dorando Pietri", "Fanny Blankers-Koen", "Emil Zátopek", "Gertrude Ederle", "Luz Long", "Sohn Kee-chung", "Lis Hartel", "Frances Perkins", "Henry Dunant", "Thomas Clarkson", "Jane Jacobs", "Fazlur Rahman Khan", "Kikunae Ikeda", "László Bíró", "Nicolas Appert", "Wilbur Scoville", "Malcolm McLean", "Edmond Albius", "Abraham Wald"];
+var CONCEPT=["the hedonic treadmill", "the spotlight effect", "the IKEA effect", "the anchoring effect", "the decoy effect", "the halo effect", "the peak-end rule", "the mere-exposure effect", "the Ben Franklin effect", "the pratfall effect", "the curse of knowledge", "the planning fallacy", "the fundamental attribution error", "the just-world fallacy", "the illusory truth effect", "the false consensus effect", "the ostrich effect", "the Flynn effect", "the Hawthorne effect", "the uncanny valley", "the doorway effect", "the Tetris effect", "semantic satiation", "jamais vu", "apophenia", "hypnagogia", "the Proust effect", "the Stroop effect", "change blindness", "inattentional blindness", "the paradox of choice", "decision fatigue", "loss aversion", "hyperbolic discounting", "the marshmallow test", "the Abilene paradox", "the spiral of silence", "psychological reactance", "the foot-in-the-door technique", "the door-in-the-face technique", "the Matthew effect", "the Cantillon effect", "a Veblen good", "a Giffen good", "Gresham's law", "the Laffer curve", "the Jevons paradox", "the lump of labour fallacy", "the broken window fallacy", "the paradox of thrift", "the resource curse", "Baumol's cost disease", "the Triffin dilemma", "the impossible trinity", "moral hazard", "adverse selection", "the principal–agent problem", "the winner's curse", "a Vickrey auction", "a Keynesian beauty contest", "a Minsky moment", "a Potemkin village", "rent-seeking", "the Lucas critique", "Campbell's law", "Conway's law", "Brooks's law", "Hofstadter's law", "Betteridge's law of headlines", "Cunningham's law", "Poe's law", "Brandolini's law", "Hick's law", "Wirth's law", "Amara's law", "Gall's law", "Postel's law", "Hyrum's law", "the Eisenhower matrix", "the Delphi method", "a pre-mortem", "steelmanning", "a motte-and-bailey argument", "the Gish gallop", "the Texas sharpshooter fallacy", "the McNamara fallacy", "the Nirvana fallacy", "the is–ought problem", "Russell's teapot", "Newcomb's paradox", "the Sleeping Beauty problem", "the St. Petersburg paradox", "the two envelopes problem", "the unexpected hanging paradox", "the bootstrap paradox", "the experience machine", "the paradox of tolerance", "the repugnant conclusion", "the utility monster", "the Mary's room thought experiment", "the hard problem of consciousness", "panpsychism", "the Gettier problem", "the Euthyphro dilemma", "Buridan's ass", "Hitchens's razor", "the Münchhausen trilemma", "the anthropic principle", "the Copernican principle", "the doomsday argument", "the base rate fallacy", "p-hacking", "the replication crisis", "the file drawer problem", "Berkson's paradox", "the Will Rogers phenomenon", "the prosecutor's fallacy", "the inspection paradox", "the friendship paradox", "Braess's paradox", "Parrondo's paradox", "the secretary problem", "the halting problem", "the P versus NP problem", "the pigeonhole principle", "a zero-knowledge proof", "the Byzantine generals problem", "a Markov chain", "a Monte Carlo simulation", "the gambler's ruin", "the Kelly criterion", "antifragility", "the Red Queen hypothesis", "Müllerian mimicry", "Batesian mimicry", "carcinisation", "island gigantism", "insular dwarfism", "genetic drift", "kin selection", "horizontal gene transfer", "endosymbiosis", "neoteny", "a ring species", "the hygiene hypothesis", "hormesis", "quorum sensing", "the Hayflick limit", "a prion", "the Gaia hypothesis", "shifting baseline syndrome", "the precautionary principle", "the Kardashev scale", "the zoo hypothesis", "the rare Earth hypothesis", "panspermia", "the Roche limit", "the Chandrasekhar limit", "Hawking radiation", "the holographic principle", "the Pauli exclusion principle", "the Casimir effect", "the Magnus effect", "the Coandă effect", "the Marangoni effect", "the piezoelectric effect", "the Dzhanibekov effect", "the Tyndall effect", "triboluminescence", "sonoluminescence", "a metamaterial", "a time crystal", "a white hole", "a strangelet", "the Planck length", "the fine-structure constant", "the Mandelbrot set", "a Penrose tiling", "a tesseract", "a Voronoi diagram", "the Riemann hypothesis", "Hilbert's hotel", "Cantor's diagonal argument", "the Poincaré conjecture", "Arrow's impossibility theorem", "the Condorcet paradox", "Duverger's law", "the iron law of oligarchy", "the Thucydides trap", "the security dilemma", "the panopticon", "the banality of evil", "the Sapir–Whorf hypothesis", "the bouba/kiki effect", "a shibboleth", "a calque", "an eggcorn", "a kenning", "a zeugma", "a snowclone", "nominative determinism", "a retronym", "an autological word", "the Cupertino effect", "the Scunthorpe problem", "rubber duck debugging", "bikeshedding", "yak shaving", "a heisenbug", "a canary trap", "a dead man's switch", "a warrant canary", "steganography", "a one-time pad", "a MacGuffin", "Chekhov's gun", "the Bechdel test", "the Kuleshov effect", "the Rashomon effect", "the devil's interval", "the Wilhelm scream", "chiaroscuro", "kintsugi", "wabi-sabi", "mono no aware", "tsundoku", "sisu", "saudade", "l'esprit de l'escalier", "a potlatch", "a cargo cult", "liminality", "amor fati", "ataraxia", "eudaimonia", "the categorical imperative", "the Peltzman effect", "the Swiss cheese model", "normalisation of deviance", "the five whys", "poka-yoke", "creative destruction", "the innovator's dilemma", "the Gartner hype cycle", "comparative advantage", "the Anna Karenina principle", "the Einstellung effect", "functional fixedness", "the testing effect", "the spacing effect", "the forgetting curve", "the method of loci", "the Easterlin paradox", "the focusing illusion", "the Diderot effect", "the lipstick effect", "Roko's basilisk", "Moravec's paradox", "the ELIZA effect", "the AI effect"];
+var FACT=["why wombat droppings are cube-shaped", "which animal can survive the vacuum of space", "which is older, Oxford University or the Aztec Empire", "which jellyfish can reverse its own ageing", "which appeared on Earth first, sharks or trees", "whether Cleopatra lived closer in time to the building of the Great Pyramid or to the Moon landing", "why the Eiffel Tower is taller in summer", "which country spans the most time zones", "what the overview effect is", "what colour carrots were before orange ones took over", "what the largest living organism on Earth is", "what the Antikythera mechanism is", "what the Voynich manuscript is", "whether crows can remember human faces", "what spaghettification is", "why people in 18th-century England rented pineapples", "which animal has fingerprints almost identical to a human’s", "what Zealandia is", "what the Great Attractor is", "what the Bloop was", "what Nintendo sold when it was founded in 1889", "what a Boltzmann brain is", "how hard a mantis shrimp can punch", "what Göbekli Tepe is", "why a jiffy is a real unit of time", "why bananas are slightly radioactive", "why octopus blood is blue", "how a pistol shrimp stuns its prey", "why sea otters hold hands while they sleep", "how frigatebirds sleep while flying", "where a woodpecker keeps its tongue", "which vertebrate lives the longest", "how old the oldest known clam was", "which salamander can regrow its limbs and parts of its brain", "how a platypus finds prey with its eyes closed", "which egg-laying mammal glows under ultraviolet light", "why cats cannot taste sweetness", "how dolphins sleep with half their brain awake", "whether dolphins call each other by name", "why elephants rarely get cancer", "how elephants pick up sound through their feet", "which animal's pregnancy lasts nearly two years", "how many neck bones a giraffe has", "what colour a polar bear's skin is", "which squirrel lets its body drop below freezing during hibernation", "which frog freezes solid in winter and thaws out alive", "how the bombardier beetle defends itself", "how an archerfish hunts", "what a mimic octopus does", "whether cuttlefish can see colour", "how many kinds of colour receptor a mantis shrimp has", "why hummingbirds go into torpor at night", "how far an Arctic tern migrates each year", "which bird flies nonstop from Alaska to New Zealand", "how monarch butterflies reach Mexico over several generations", "how sea turtles navigate using Earth's magnetic field", "how leafcutter ants farm fungus", "which insects keep other insects as livestock", "what the zombie-ant fungus does", "how the parasite Toxoplasma changes a rat's behaviour", "what the tongue-eating louse does", "how a cuckoo tricks other birds into raising its chicks", "which bird can imitate chainsaws and camera shutters", "what a bowerbird builds to attract a mate", "how clownfish change sex", "why a male anglerfish fuses with the female", "which shark can live in fresh water", "how sharks sense electricity", "what a narwhal's tusk really is", "how sperm whales sleep", "what the 52-hertz whale is", "which whale can live for more than 200 years", "how big a blue whale's heart is", "which animal has the largest eyes", "what a siphonophore is", "what a Portuguese man o' war really is", "why horseshoe crab blood is so valuable", "which lizard squirts blood from its eyes", "how a basilisk lizard runs on water", "how chameleons actually change colour", "how pit vipers see heat", "which snake fakes its own death", "what makes naked mole-rats so unusual", "how a kangaroo can pause its pregnancy", "what a thylacine was", "what a moa was", "what Steller's sea cow was", "how the passenger pigeon went from billions to extinct", "what a coelacanth is", "what a Lazarus species is", "how the Lord Howe Island stick insect was rediscovered", "what a tuatara is", "what an aye-aye uses its long finger for", "what a star-nosed mole's nose does", "why sloths climb down from their trees only about once a week", "why a sloth's fur turns green", "what scientists think zebra stripes are for", "how owls fly silently", "how far an owl can turn its head", "which penguins offer pebbles to their mates", "which bird has the largest wingspan", "which bird lays the largest egg for its body size", "whether honeybees can recognise human faces", "how Japanese honeybees cook a hornet alive", "why moths circle lamps", "why some cicadas emerge only every 13 or 17 years", "which insect is the most successful hunter in the animal kingdom", "how termites air-condition their mounds", "how some spiders fly by ballooning", "what a peacock spider's dance is", "how the diving bell spider breathes underwater", "whether any millipede really has a thousand legs", "what the loudest animal on Earth is", "which animal has the strongest bite", "how many eyes a scallop has", "where a starfish's eyes are", "how sea cucumbers defend themselves", "how reindeer eyes change colour in winter", "how prairie dogs describe predators in their calls", "how vampire bats share food with hungry neighbours", "which moths jam bat sonar", "what a hagfish does when attacked", "how a lungfish survives years without water", "what is odd about a hoatzin chick's wings", "what a hippo's red sweat really is", "what the Russian fox domestication experiment found", "what happened when wolves were returned to Yellowstone", "what a trophic cascade is", "what the wood wide web is", "how old the oldest known living tree is", "what Pando is", "how the corpse flower attracts pollinators", "what the largest flower in the world is", "how a Venus flytrap counts", "how fast bamboo can grow", "why some bamboo species flower only once in decades", "which seed sprouted after about 2,000 years", "what the Svalbard Global Seed Vault is", "whether a banana is botanically a berry", "why nearly all supermarket bananas are genetically identical", "what happened to the Gros Michel banana", "where apples originally came from", "why an apple seed will not grow the same kind of apple", "how long a pineapple takes to grow", "why Europeans once feared tomatoes", "why birds can eat chili peppers without feeling the heat", "why mint feels cold", "why most vanilla has to be pollinated by hand", "why saffron is so expensive", "which tiny nutmeg island the Dutch kept when they gave up Manhattan", "why cashews are never sold in their shells", "whether green tea and black tea come from the same plant", "what kopi luwak is", "how a slime mould solved a maze", "where much of the Amazon's fertilising dust comes from", "what terra preta is", "what a fairy ring is", "how long a saguaro cactus takes to grow its first arm", "why you should never shelter under a manchineel tree", "what the gympie-gympie plant does", "what crown shyness is", "what dendrochronology is", "which planet spins on its side", "on which planets it may rain diamonds", "which planet has the tallest mountain in the solar system", "which moon has lakes of liquid methane", "which moons are thought to hide oceans beneath their ice", "which moon is the most volcanic body in the solar system", "what Saturn's hexagon is", "how ice can exist on Mercury", "how fast the Moon is drifting away from Earth", "what the Moon smells like, according to astronauts", "why astronauts grow taller in space", "why you cannot burp properly in space", "what the Kármán line is", "what Kessler syndrome is", "what Voyager's Golden Record carries", "which human-made object is farthest from Earth", "what the Arecibo message was", "what Tabby's Star is", "what ʻOumuamua was", "how much a teaspoon of neutron star would weigh", "what a magnetar is", "what a fast radio burst is", "which discovery was first blamed on pigeon droppings in an antenna", "what a Lagrange point is", "what a rogue planet is", "what gravitational lensing is", "what the Great Filter is", "what the Boötes Void is", "what Sagittarius A* is", "what the Van Allen belts are", "what a syzygy is", "what a leap second is", "what the Theia impact hypothesis says", "what colour a sunset is on Mars", "what the deepest point in the ocean is called", "what Point Nemo is", "which sea has no coastline", "where the driest place on Earth is", "what the coldest permanently inhabited place on Earth is", "which lake holds about a fifth of the world's unfrozen fresh water", "what Lake Vostok is", "why Lake Natron is deadly to most animals", "what Blood Falls in Antarctica is", "whether Antarctica counts as a desert", "what the Eye of the Sahara is", "what the Door to Hell in Turkmenistan is", "what the Catatumbo lightning is", "what a moonbow is", "what ball lightning is", "what St. Elmo's fire is", "what a haboob is", "what thundersnow is", "what a brinicle is", "how the sailing stones of Death Valley move", "what a fulgurite is", "what Doggerland was", "what Beringia was", "how fast the continents move", "which mountain's peak is farthest from the centre of the Earth", "which mountain is tallest when measured from base to peak", "what a geomagnetic reversal is", "what the South Atlantic Anomaly is", "what the Kola Superdeep Borehole was", "what a megatsunami is", "what a tidal bore is", "what the Montreal Protocol achieved", "what the Keeling Curve shows", "what the Cave of Crystals in Mexico is", "what Son Doong cave is", "what Movile Cave is", "which large country has no permanent rivers", "which country has the most islands", "which is the only country that lies in all four hemispheres", "which two countries are doubly landlocked", "which river crosses the equator twice", "which lake's river reverses direction every year", "what Bir Tawil is", "how two islands four kilometres apart can be nearly a day apart", "what the borders of Baarle-Nassau look like", "what Null Island is", "what a trap street is", "why Greenland looks as big as Africa on many maps", "what the Zone Rouge in France is", "what Hashima Island is", "what Tristan da Cunha is", "who the people of Pitcairn Island descend from", "why burials stopped in Longyearbyen", "what is unusual about the town of Whittier, Alaska", "why people in Coober Pedy live underground", "what Derinkuyu is", "what Nan Madol is", "what Great Zimbabwe was", "what Cahokia was", "what Çatalhöyük was", "what Sigiriya is", "what the Plain of Jars is", "whether the Easter Island heads have bodies", "whether ancient Greek statues were painted", "what the Nag Hammadi library is", "what Linear A is", "what the Phaistos Disc is", "what the Rongorongo script is", "how the Inca kept records without writing", "what the Codex Gigas is", "what the Copper Scroll is", "what Damascus steel was", "what the mystery of the Roman dodecahedra is", "what the Lycurgus Cup does", "what the Nebra sky disc is", "what scientists learned from Ötzi the Iceman", "what the Tollund Man is", "who the hobbits of Flores were", "who the Denisovans were", "what mitochondrial Eve is", "how many bones a baby has compared with an adult", "which bone in your body is not joined to any other bone", "why your stomach does not digest itself", "what the appendix may actually be for", "whether blue eyes contain any blue pigment", "what tetrachromacy is", "what aphantasia is", "what prosopagnosia is", "what the McGurk effect is", "what the nocebo effect is", "what the Baader-Meinhof phenomenon is", "what the Zeigarnik effect is", "what the Barnum effect is", "what the cobra effect is", "what Goodhart's law is", "what Hanlon's razor is", "what Chesterton's fence is", "what Simpson's paradox is", "what Benford's law is", "what Zipf's law is", "what Dunbar's number is", "what the Lindy effect is", "what Maxwell's demon is", "what the Chinese room argument is", "what the Sorites paradox is", "what the Banach–Tarski paradox is", "what the four colour theorem is", "what the Collatz conjecture is", "what Graham's number is", "what a Klein bottle is", "what the Königsberg bridge problem was", "what Kaprekar's constant is", "what the Ulam spiral is", "what the three-body problem is", "what a Bose–Einstein condensate is", "what superfluid helium can do", "what quantum tunnelling is", "what Cherenkov radiation is", "what the Leidenfrost effect is", "what the Mpemba effect is", "what a Prince Rupert's drop is", "what gallium does in the palm of your hand", "which Swedish village has four elements named after it", "what the rarest naturally occurring element is", "whether you can hear the difference between hot and cold water being poured", "what the loudest sound in recorded history was", "how the microwave oven was invented by accident", "how Velcro was inspired by a walk with a dog", "what bubble wrap was originally invented to be", "what Play-Doh was originally sold as", "what the treadmill was originally invented for", "what the chainsaw was originally invented for", "who first wore high heels, and why", "what Tyrian purple was made from", "what the pigment mummy brown was made from", "what Scheele's green did in Victorian homes", "what Vantablack is", "why there are 60 minutes in an hour", "why September, October, November and December have the wrong numbers in their names", "which eleven days Britain skipped in 1752", "which country's calendar runs seven to eight years behind most of the world", "what the French Republican calendar was", "how long a medieval moment was", "what a smoot is", "why a marathon is 42.195 kilometres", "which art competitions were once Olympic events", "what Olympic gold medals are mostly made of", "which sport has been played on the Moon", "how long the longest tennis match lasted", "where the word “quarantine” comes from", "where “OK” comes from", "where the distress call “mayday” comes from", "what the ampersand used to be", "what the dot over a lowercase i is called", "what an interrobang is", "what a contronym is", "what a mondegreen is", "which language uses compass directions instead of left and right", "what Silbo Gomero is", "what Nüshu was", "what the oldest known joke is about", "what the oldest known customer complaint is", "what the oldest company in the world was", "what the first webcam watched", "what the first message sent over the ARPANET was", "what the first text message said", "what the first photograph ever taken shows", "what the first computer bug really was", "what the first computer mouse was made of", "where Bluetooth got its name", "what the 2038 problem is", "what the Konami Code is", "what Lamborghini made before sports cars", "what Samsung started out selling", "where Hawaiian pizza was invented", "where fortune cookies come from", "where ketchup originally came from", "where Caesar salad was invented", "which Pacific island used giant stone discs as money", "what the first vending machine dispensed", "what Zimbabwe's hundred-trillion-dollar note was", "what a Roman vomitorium really was", "what happened to Einstein's brain", "what happened to Oliver Cromwell's head", "why Tycho Brahe had a metal nose", "whether woolly mammoths were still alive when the pyramids were built", "whether the fax machine or the telephone was invented first", "how long the Hundred Years' War really lasted", "how many times a sheet of paper can really be folded in half", "what the Shannon number is", "why a shuffled deck of cards has probably never been in that order before", "how much a cloud weighs", "whether lightning is hotter than the surface of the Sun", "how long a photon takes to get from the Sun's core to its surface", "what Olbers' paradox is", "what the green flash at sunset is", "what noctilucent clouds are", "what Morning Glory clouds are", "what a sun dog is", "what the Brocken spectre is", "what a Fata Morgana is", "what a singing sand dune is", "what the Taos Hum is", "what the Hessdalen lights are"];
+
+var BASE=[];
+WHO.forEach(function(n,i){BASE.push({id:"p"+i,kind:"Person",text:"Do you know who "+n+" is?"});});
+CONCEPT.forEach(function(n,i){BASE.push({id:"k"+i,kind:"Concept",text:"Do you know what "+n+" is?"});});
+FACT.forEach(function(f,i){BASE.push({id:"f"+i,kind:"Fact",text:"Do you know "+f+"?"});});
+
+var KEY="question-machine-v2";
+var state={answers:{},custom:[]};   // answers: id -> "yes" | "later"
+var current=null, lastId=null, rolling=false;
+var ref=null, writing=Promise.resolve();
+
+
+/* Sound effects, synthesised in the browser. Only ever started from a tap. */
+var SND_KEY="question-machine-sound",soundOn=true,actx=null;
+try{if(localStorage.getItem(SND_KEY)==="off")soundOn=false;}catch(e){}
+function audio(){
+  if(!soundOn)return null;
+  try{
+    if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC();}
+    if(actx.state==="suspended"){var p=actx.resume();if(p&&p.catch)p.catch(function(){});}
+    return actx;
+  }catch(e){return null;}
+}
+function tone(f,dur,o){
+  var c=audio();if(!c)return;o=o||{};
+  try{
+    var t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();
+    osc.type=o.type||"sine";osc.frequency.setValueAtTime(f,t);
+    if(o.to)osc.frequency.exponentialRampToValueAtTime(o.to,t+dur);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(o.vol||0.15,t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    osc.connect(g);g.connect(c.destination);osc.start(t);osc.stop(t+dur+0.03);
+  }catch(e){}
+}
+var sfx={
+  pull:function(){ // ratchet clunks, then the spring
+    for(var i=0;i<6;i++)tone(240-i*22,0.045,{type:"square",vol:0.07,at:i*0.035});
+    tone(150,0.28,{type:"triangle",vol:0.16,at:0.22,to:520});
+  },
+  tick:function(){tone(1050,0.03,{type:"triangle",vol:0.06});},
+  land:function(){tone(1319,0.5,{vol:0.14});tone(1976,0.6,{vol:0.09,at:0.03});},
+  yes:function(){[523,659,784,1047].forEach(function(f,i){tone(f,0.16,{type:"triangle",vol:0.14,at:i*0.075});});},
+  later:function(){tone(440,0.14,{type:"triangle",vol:0.14});tone(554,0.14,{type:"triangle",vol:0.14,at:0.11});
+    tone(660,0.3,{type:"triangle",vol:0.14,at:0.22,to:830});},
+  no:function(){tone(330,0.16,{type:"square",vol:0.06});tone(220,0.28,{type:"square",vol:0.06,at:0.13,to:165});},
+  tap:function(){tone(700,0.05,{type:"triangle",vol:0.08});}
+};
+
+function $(id){return document.getElementById(id);}
+function all(){return BASE.concat(state.custom.map(function(c){return {id:c.id,kind:"Yours",text:c.text};}));}
+function pool(){return all().filter(function(q){return !state.answers[q.id];});}
+
+function clean(s){
+  var out={answers:{},custom:[]};
+  if(s&&typeof s==="object"){
+    if(s.answers&&typeof s.answers==="object"){
+      Object.keys(s.answers).forEach(function(k){var v=s.answers[k];if(v==="yes"||v==="later")out.answers[k]=v;});
+    }
+    if(Array.isArray(s.custom)){
+      s.custom.forEach(function(c){
+        if(c&&typeof c.id==="string"&&typeof c.text==="string")out.custom.push({id:c.id,text:c.text.slice(0,200)});
+      });
+    }
+  }
+  return out;
+}
+function loadLocal(){try{var r=localStorage.getItem(KEY);if(r)state=clean(JSON.parse(r));}catch(e){}}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  if(ref){
+    var body=JSON.parse(JSON.stringify(state));
+    writing=writing.then(function(){return ref.set(body);}).then(function(){
+      $("sync").textContent="Saved to your account";
+    }).catch(function(){
+      $("sync").textContent="Saved on this device only";
+    });
+  }
+}
+
+var shown=null;
+function render(){
+  var qs=all(),p=pool(),known=qs.length-p.length;
+  var txt=String(known);while(txt.length<4)txt="0"+txt;
+  var drums=$("drums").children,off=txt.length-drums.length;
+  for(var i=0;i<drums.length;i++){
+    var ch=txt.charAt(i+off);
+    if(drums[i].textContent!==ch){
+      drums[i].textContent=ch;
+      if(shown!==null){drums[i].classList.remove("bump");void drums[i].offsetWidth;drums[i].classList.add("bump");}
+    }
+  }
+  shown=known;$("drums").setAttribute("aria-label",String(known));
+  $("sub").textContent=p.length===0?"That is every question in the machine!":"out of "+qs.length+" in the machine";
+  $("draw").disabled=p.length===0;
+  $("pull-hint").textContent=p.length===0?"The machine is empty":(rolling?"Rolling\u2026":(current?"Answer below, or pull to skip":"Pull the handle"));
+  if(p.length===0&&!current&&!rolling){
+    clearWindow("All done! Put everything back to play again.");
+  }
+}
+function setAnswers(on){
+  Array.prototype.forEach.call(document.querySelectorAll(".answers button"),function(b){b.disabled=!on;});
+}
+function clearWindow(msg){
+  current=null;$("window").className="window idle";$("kind").textContent="";$("question").textContent=msg;setAnswers(false);
+}
+function show(q){
+  $("window").className="window";$("kind").textContent=q.kind;$("question").textContent=q.text;
+}
+function draw(){
+  var p=pool();if(!p.length||rolling)return;
+  var choices=p.length>1?p.filter(function(q){return q.id!==lastId;}):p;
+  var pick=choices[Math.floor(Math.random()*choices.length)];
+  $("note").textContent="";setAnswers(false);
+  var still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function land(){sfx.land();rolling=false;current=pick;lastId=pick.id;show(pick);setAnswers(true);render();}
+  if(still||p.length<3){land();return;}
+  rolling=true;current=null;render();$("window").className="window rolling";
+  var n=0,t=setInterval(function(){
+    sfx.tick();var r=p[Math.floor(Math.random()*p.length)];$("kind").textContent=r.kind;$("question").textContent=r.text;
+    if(++n>=11){clearInterval(t);land();}
+  },75);
+}
+function answer(a){
+  if(!current)return;
+  sfx[a]();
+  var msg;
+  if(a==="yes"){state.answers[current.id]="yes";msg="Known! One more on the counter.";}
+  else if(a==="later"){state.answers[current.id]="later";msg="Go find out! One more on the counter.";}
+  else{msg="Back in the pool. It may come up again.";}
+  save();
+  clearWindow("Pull again!");
+  $("note").textContent=msg;render();
+}
+
+/* The handle: drag it down and let go, or just tap it. */
+(function(){
+  var lever=$("draw"),startY=null,moved=0,MAX=96;
+  function setPull(v){lever.style.setProperty("--pull",String(v));}
+  function tapPull(){sfx.pull();setPull(1);setTimeout(function(){setPull(0);},230);draw();}
+  lever.addEventListener("pointerdown",function(e){
+    if(lever.disabled)return;
+    audio();startY=e.clientY;moved=0;lever.classList.add("drag");
+    try{lever.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  lever.addEventListener("pointermove",function(e){
+    if(startY===null)return;
+    moved=Math.max(0,Math.min(MAX,e.clientY-startY));setPull(moved/MAX);
+  });
+  function end(cancelled){
+    if(startY===null)return;
+    var m=moved;startY=null;moved=0;lever.classList.remove("drag");
+    if(cancelled){setPull(0);return;}
+    if(m>36){sfx.pull();setPull(0);draw();}
+    else if(m<6){tapPull();}
+    else{setPull(0);}
+  }
+  lever.addEventListener("pointerup",function(){end(false);});
+  lever.addEventListener("pointercancel",function(){end(true);});
+  lever.addEventListener("click",function(e){if(e.detail===0&&!lever.disabled)tapPull();}); // keyboard
+})();
+
+Array.prototype.forEach.call(document.querySelectorAll(".answers button"),function(b){
+  b.addEventListener("click",function(){answer(b.getAttribute("data-a"));});
+});
+$("reset").addEventListener("click",function(){$("confirm").className="confirm on";$("reset").style.display="none";});
+function closeConfirm(){$("confirm").className="confirm";$("reset").style.display="";}
+$("reset-no").addEventListener("click",closeConfirm);
+$("reset-yes").addEventListener("click",function(){state.answers={};closeConfirm();$("note").textContent="Everything is back in the pool.";save();
+  if(!current)clearWindow("Pull the handle!");render();});
+
+function showSound(){$("sound").textContent=soundOn?"Sound on":"Sound off";$("sound").setAttribute("aria-pressed",soundOn?"true":"false");}
+$("sound").addEventListener("click",function(){soundOn=!soundOn;try{localStorage.setItem(SND_KEY,soundOn?"on":"off");}catch(e){}
+  showSound();if(soundOn)sfx.yes();});
+["reset","reset-yes","reset-no"].forEach(function(id){$(id).addEventListener("click",function(){sfx.tap();});});
+showSound();
+loadLocal();render();
+
+// Account storage, so progress follows you across devices. Falls back to this device.
+(async function(){
+  try{
+    if(!window.claude||!window.claude.use)return;
+    var user=await window.claude.use("user"),db=await window.claude.use("db");
+    if(!user||!db)return;
+    var uid=await user.id();if(!uid)return;
+    var r=db.doc("data/users/"+uid+"/state");
+    var snap=await Promise.race([r.get(),new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"));},10000);})]);
+    var hadLocal=Object.keys(state.answers).length>0||state.custom.length>0;
+    if(snap&&snap.exists){
+      var remote=clean(snap.data());
+      // Account copy wins; anything only on this device is added to it.
+      var ids={};remote.custom.forEach(function(c){ids[c.id]=1;});
+      state.custom.forEach(function(c){if(!ids[c.id])remote.custom.push(c);});
+      Object.keys(state.answers).forEach(function(k){if(!remote.answers[k])remote.answers[k]=state.answers[k];});
+      state=remote;
+    }
+    ref=r;$("sync").textContent="Saved to your account";
+    if(hadLocal||!(snap&&snap.exists))save(); else {try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+    render();
+  }catch(e){$("sync").textContent="Saved on this device only";}
+})();
+})();
+</script>
+</body>
+</html>
